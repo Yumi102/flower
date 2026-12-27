@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Мы вместе</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;min-height:100%}
+body{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(circle at 50% 35%,#54102b,#14050d 75%) #14050d;color:#ffdbe4;font-family:Georgia,serif;overflow:hidden}
+h1{font-weight:400;font-size:30px;margin:0 0 4px}
+#days{font-size:104px;line-height:1.1;text-shadow:0 0 30px #ff4d79}
+#time{display:flex;gap:22px;margin:22px 0;font-size:14px}
+#time b{display:block;font-size:40px;font-weight:400;font-variant-numeric:tabular-nums}
+p{margin:6px 20px;font-size:18px}
+i{position:fixed;top:-30px;font-style:normal;animation:fall linear infinite;opacity:.6;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+</style>
+</head>
+<body>
+<h1>Мы вместе уже</h1>
+<div id="days"></div>
+<p id="word"></p>
+<div id="time"></div>
+<p>с 11 апреля 2026 года</p>
+<p>Люблю тебя, мышонок ♥</p>
+<script>
+window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand();
+const start=new Date(2026,3,11);
+const plural=(n,a,b,c)=>n%10==1&&n%100!=11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c;
+function tick(){
+  const s=Math.max(0,Math.floor((Date.now()-start)/1000));
+  const d=Math.floor(s/86400);
+  document.getElementById('days').textContent=d;
+  document.getElementById('word').textContent=plural(d,'день','дня','дней');
+  const parts=[[Math.floor(s/3600)%24,'часы'],[Math.floor(s/60)%60,'минуты'],[s%60,'секунды']];
+  document.getElementById('time').innerHTML=parts.map(([n,t])=>`<div><b>${String(n).padStart(2,'0')}</b>${t}</div>`).join('');
+}
+tick(); setInterval(tick,1000);
+for(let k=0;k<18;k++){
+  const e=document.createElement('i');
+  e.textContent=k%3?'🌹':'🤍';
+  e.style.cssText=`left:${Math.random()*95}%;font-size:${12+Math.random()*14}px;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*12}s`;
+  document.body.append(e);
+}
+</script>
+</body>
+</html>

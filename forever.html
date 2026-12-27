@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Навсегда?</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(circle at 50% 35%,#54102b,#14050d 75%) #14050d;color:#ffdbe4;font-family:Georgia,serif}
+#e{font-size:90px}
+h1{font-weight:400;font-size:30px;margin:16px 24px 36px}
+div.r{display:flex;gap:20px;align-items:center}
+button{border:0;border-radius:40px;padding:14px 34px;font:20px Georgia,serif;color:#fff;background:#e8395f;transition:font-size .2s,left .2s,top .2s}
+#no{background:#5b3a46}
+i{position:fixed;bottom:-40px;font-style:normal;font-size:24px;animation:up 4s linear infinite}
+@keyframes up{to{transform:translateY(-115vh) rotate(180deg)}}
+</style>
+</head>
+<body>
+<div id="e">🌹</div>
+<h1 id="q">Мышонок, будешь со мной навсегда?</h1>
+<div class="r" id="r"><button id="yes">Да</button><button id="no">Нет</button></div>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const $=id=>document.getElementById(id), no=$('no'), yes=$('yes');
+const words=['Нет','Точно нет?','Подумай ещё','Не поймаешь','А если с обнимашками?','Ну пожалуйста'];
+let k=0,done=false;
+function run(e){
+  e.preventDefault(); k++;
+  if(no.parentNode!==document.body) document.body.append(no);
+  no.textContent=words[k%words.length];
+  no.style.position='fixed';
+  // кнопка прыгает в верхнюю или нижнюю часть экрана, чтобы не закрывать «Да»
+  no.style.left=Math.random()*(innerWidth-no.offsetWidth)+'px';
+  no.style.top=(k%2?innerHeight*(.05+Math.random()*.1):innerHeight*(.78+Math.random()*.1))+'px';
+  yes.style.fontSize=Math.min(20+k*4,52)+'px';
+  tg?.HapticFeedback?.impactOccurred('light');
+}
+['pointerdown','pointerenter','click'].forEach(n=>no.addEventListener(n,run));
+yes.onclick=()=>{
+  if(done){
+    const link='https://t.me/hatresad?text='+encodeURIComponent('Да! Я буду с тобой навсегда 🌹');
+    tg?.openTelegramLink?tg.openTelegramLink(link):location.href=link;
+    return;
+  }
+  done=true; no.remove();
+  $('e').textContent='💍';
+  $('q').textContent='Теперь ты моя навсегда. Люблю тебя ♥';
+  yes.style.fontSize='20px'; yes.textContent='Написать ему';
+  tg?.HapticFeedback?.notificationOccurred('success');
+  for(let i=0;i<30;i++){
+    const h=document.createElement('i');
+    h.textContent=i%3?'❤️':'🌹';
+    h.style.left=Math.random()*95+'%';
+    h.style.animationDelay=Math.random()*3+'s';
+    document.body.append(h);
+  }
+};
+</script>
+</body>
+</html>

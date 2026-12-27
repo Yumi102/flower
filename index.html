@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Цветок для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#14050d}
+body{background:radial-gradient(circle at 50% 42%,#54102b,#1c0612 52%,#0c0309);font-family:Georgia,serif;color:#ffdbe4;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+h1,p{position:fixed;left:0;right:0;margin:0;pointer-events:none;font-weight:400}
+h1{top:calc(6% + env(safe-area-inset-top));font-size:30px;letter-spacing:.08em;text-shadow:0 0 18px #ff4d79}
+p{bottom:calc(105px + env(safe-area-inset-bottom));font-style:italic;font-size:26px;min-height:1.4em;padding:0 20px}
+button{position:fixed;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:1px solid #ff9db3;border-radius:40px;padding:16px 36px;background:linear-gradient(#f0486b,#b81c46);box-shadow:0 0 28px #e8395f88;color:#fff;font:18px Georgia,serif;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<h1>для тебя</h1>
+<p id="m" aria-live="polite"></p>
+<button id="b">Раскрыть цветок</button>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.();
+const MESSAGE='Люблю тебя, мышонок ♥';
+const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
+const TEXT='длятебя♥',TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
+
+// готовые буквы: тон × яркость × символ (так быстрее, чем fillText на каждом кадре)
+const cache={};
+function glyph(hue,sat,light,ch){
+  light=Math.round(Math.max(8,Math.min(92,light))/4)*4;
+  const key=hue+'|'+sat+'|'+light+ch;
+  if(!cache[key]){
+    const s=document.createElement('canvas');s.width=s.height=28;
+    const x=s.getContext('2d');x.font='bold 26px monospace';x.textAlign='center';x.textBaseline='middle';
+    x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.fillText(ch,14,14);cache[key]=s;
+  }
+  return cache[key];
+}
+
+// лепестки: количество, длина, наклон закрытый и открытый
+const LAYERS=[[3,.34,.02,.22],[4,.45,.07,.42],[5,.58,.13,.66],[5,.72,.2,.9],[7,.86,.27,1.14],[8,.99,.34,1.36],[9,1.08,.42,1.55]];
+const petals=[];let n=0;
+LAYERS.forEach(([k,len,t0,t1],layer)=>{
+  for(let i=0;i<k;i++){
+    const pts=[],NU=19,NV=17;
+    for(let a=0;a<NU;a++)for(let b=0;b<NV;b++)
+      pts.push({u:.05+.95*a/(NU-1),v:-1+2*b/(NV-1),ch:TEXT[n++%TEXT.length]});
+    petals.push({layer,len:len*rnd(.94,1.06),t0,t1,phi:TAU*i/k+layer*1.1+rnd(-.1,.1),wob:rnd(0,TAU),pts});
+  }
+});
+
+// точка на поверхности лепестка
+function surf(p,u,v,o,t,spin){
+  const tilt=mix(p.t0,p.t1,o)+Math.sin(t*.0012+p.wob)*.025;
+  // закрытый лепесток загибается внутрь, открытый отгибает край наружу
+  const a=tilt+mix(.95-u*1.5,u*u*.75-.15,o);
+  const w=p.len*mix(.55,.72,o)*Math.pow(Math.sin(Math.PI*Math.min(u*.8+.03,1)),.65)*(1-.18*Math.pow(u,8));
+  const ruffle=Math.sin(v*7+p.wob)*.025*u*u*o;
+  const r=.04+p.layer*.012+p.len*u*(.25*Math.sin(tilt)+.75*Math.sin(a));
+  const y=p.len*u*Math.cos(a*.85)+v*v*w*.22*o+ruffle-.06*p.layer*o;
+  const ang=p.phi+spin+v*w/(r+.28);
+  const rr=r-v*v*w*.12;
+  return[rr*Math.cos(ang),y,rr*Math.sin(ang)];
+}
+
+let W,H,S;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W*.4,H*.27)}
+addEventListener('resize',size);size();
+
+let yaw=0,pitch=.98,drag=null,open=0,target=0,typed=0,last=0;
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.01;pitch=Math.max(.35,Math.min(1.45,pitch+(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY]};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+
+function project([x,y,z]){
+  const s=Math.sin(pitch),k=Math.cos(pitch),d=z*k+y*s,f=3.6/(3.6-d);
+  return[W/2+x*S*f,H*.43-(y*k-z*s-.12)*S*f,d,f];
+}
+
+const stars=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),s:rnd(.5,1.8),p:rnd(0,TAU)}));
+const falling=Array.from({length:22},()=>({x:Math.random(),y:Math.random(),s:rnd(5,11),v:rnd(.02,.06),p:rnd(0,TAU)}));
+
+function stem(spin){
+  const at=h=>[Math.sin(h*2)*.12,-h,0];
+  const dot=(pt,light,i,size)=>{const[x,y,,f]=project(pt);g.drawImage(glyph(120,45,light,TEXT[i%TEXT.length]),x-size*f/2,y-size*f/2,size*f,size*f)};
+  for(let i=0;i<70;i++){const q=at(i/70*1.9);for(let j=-1;j<2;j++)dot([q[0]+j*.022,q[1],q[2]],28+j*8,i+j+1,S*.065)}
+  // два листа
+  [[.85,0],[1.25,Math.PI]].forEach(([h,dir])=>{
+    const base=at(h),ang=dir+spin;
+    for(let a=0;a<=18;a++)for(let b=-6;b<=6;b++){
+      const u=a/18,v=b/6,w=Math.sin(Math.PI*u)*.2,l=u*.65;
+      dot([base[0]+Math.cos(ang)*l-Math.sin(ang)*v*w,base[1]+u*.3-u*u*.18+Math.abs(v)*w*.2,Math.sin(ang)*l+Math.cos(ang)*v*w],b?26+u*18-Math.abs(v)*5:52,a+b+6,S*.055);
+    }
+  });
+}
+
+function frame(t){
+  const dt=Math.min(t-last,50)/1000;last=t;
+  open+=Math.sign(target-open)*Math.min(Math.abs(target-open),dt/4.5);
+  if(!drag)yaw+=dt*.12;
+  g.clearRect(0,0,W,H);
+  for(const s of stars){g.globalAlpha=.25+.25*Math.sin(t*.002+s.p);g.fillStyle='#ffc4d2';g.fillRect(s.x*W,s.y*H,s.s,s.s)}
+  g.globalAlpha=1;
+  stem(yaw);
+
+  const list=[];
+  for(const p of petals){
+    // внешние лепестки раскрываются первыми
+    const o=ease(clamp(open*1.7-(6-p.layer)*.115));
+    for(const q of p.pts){
+      const P=surf(p,q.u,q.v,o,t,yaw),A=surf(p,q.u+.03,q.v,o,t,yaw),B=surf(p,q.u,q.v+.06,o,t,yaw);
+      const a=A.map((x,i)=>x-P[i]),b=B.map((x,i)=>x-P[i]);
+      const N=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+      const lit=Math.abs(-.45*N[0]+.7*N[1]+.55*N[2])/(Math.hypot(...N)||1);
+      const edge=Math.max(Math.pow(q.u,7),Math.pow(Math.abs(q.v),7));
+      const vein=Math.abs(q.v)<.07?-7:Math.sin(q.v*14)*2.5;
+      const light=12+lit*30+q.u*15+edge*30+vein+Math.pow(lit,12)*14-(1-q.u)*(6-p.layer);
+      const[x,y,d,f]=project(P);
+      list.push({x,y,d,s:S*.058*f,img:glyph(340+p.layer*3,p.layer>4?70:82,light,q.ch)});
+    }
+  }
+  list.sort((a,b)=>a.d-b.d);
+  for(const q of list)g.drawImage(q.img,q.x-q.s/2,q.y-q.s/2,q.s,q.s);
+
+  // золотая сердцевина
+  if(open>.4)for(let i=0;i<60;i++){
+    const r=Math.sqrt(i/60)*.14,a=i*2.4+yaw;
+    const[x,y]=project([r*Math.cos(a),.2+Math.sin(t*.003+i)*.012,r*Math.sin(a)]);
+    g.globalAlpha=clamp((open-.4)*2.5);g.fillStyle=i%3?'#ffd36b':'#fff0b5';
+    g.beginPath();g.arc(x,y,S*.011,0,TAU);g.fill();
+  }
+  // опадающие лепестки
+  for(const f of falling){
+    f.y=(f.y+f.v*dt*(1+open))%1.1;
+    g.globalAlpha=.25+open*.5;g.fillStyle='#e84a70';g.beginPath();
+    g.ellipse(f.x*W+Math.sin(t*.001+f.p)*30,f.y*H-20,f.s,f.s*.55,t*.001+f.p,0,TAU);g.fill();
+  }
+  g.globalAlpha=1;
+
+  // послание печатается после раскрытия
+  typed=target&&open>.85?Math.min(MESSAGE.length,typed+dt*18):0;
+  const s=MESSAGE.slice(0,typed|0);if($('m').textContent!==s)$('m').textContent=s;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+$('b').onclick=()=>{
+  target=1-target;
+  $('b').textContent=target?'Закрыть бутон':'Раскрыть цветок';
+  tg?.HapticFeedback?.impactOccurred('medium');
+};
+</script>
+</body>
+</html>
